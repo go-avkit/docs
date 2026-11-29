@@ -6,7 +6,7 @@ weight: 16
 # av1 {#av1}
 
 `github.com/go-avkit/av1` is a clean-room AV1 decoder in pure Go, built in
-stages S0 to S8. **Stages S0 and S1 (v0.2.0) parse syntax; stage S2 (v0.3.0)
+stages S0 to S8. **Stages S0 and S1 (v0.2.0) parse syntax; stage S2 (v0.3.0, v0.3.1)
 reconstructs intra frames before the loop filters**, see
 [Intra reconstruction](#intra). Inter prediction and the loop filters are not
 there yet. S0 and S1 cover OBU headers and Section 5 or Annex B streams, the sequence header,
@@ -74,9 +74,9 @@ included. The tile parser is fuzzed (corpora committed).
 
 For reconstruction (S2), the planes of the 283 key and intra-only frames of the
 same vectors are hashed and compared with the reference decoder run with its
-loop filters off: **281 match**. The other 2 are the frames of
-`av1-1-b8-16-intra_only-intrabc-extreme-dv`, which need intra block copy
-prediction ([go-avkit/av1#7](https://github.com/go-avkit/av1/issues/7)). Each
+loop filters off: **all 283 match**. The two frames of
+`av1-1-b8-16-intra_only-intrabc-extreme-dv` need intra block copy prediction,
+added in v0.3.1 ([go-avkit/av1#7](https://github.com/go-avkit/av1/issues/7)). Each
 `recon` function is also checked against a second transcription of the
 specification, and the tile decoder is fuzzed with quantizer matrices and
 lossless coding.
