@@ -6,8 +6,10 @@ weight: 16
 # av1 {#av1}
 
 `github.com/go-avkit/av1` is a clean-room AV1 decoder in pure Go, built in
-stages S0 to S8. **Stages S0 and S1 (v0.2.0) parse syntax and do not decode
-pixels**: OBU headers and Section 5 or Annex B streams, the sequence header,
+stages S0 to S8. **Stages S0 and S1 (v0.2.0) parse syntax; stage S2 (v0.3.0)
+reconstructs intra frames before the loop filters**, see
+[Intra reconstruction](#intra). Inter prediction and the loop filters are not
+there yet. S0 and S1 cover OBU headers and Section 5 or Annex B streams, the sequence header,
 the frame header with its decoder state, and the tile syntax of every frame
 type (the `block` package: intra and inter mode info, reference frames, the
 motion vector stack, motion field estimation, intra block copy, palette,
@@ -37,8 +39,25 @@ st, err := block.DecodeTileFrame(f, tileNum, tileData, &cdfs)
 state := f.State() // keep it in the slots the frame refreshes
 ```
 
-Only the syntax is parsed, so motion vectors are exact but nothing is
-predicted or reconstructed.
+Motion vectors are exact. Intra frames are also reconstructed (next section);
+inter prediction is not implemented.
+
+## Intra reconstruction {#intra}
+
+From v0.3.0 the `recon` package holds the dequantiser (with quantizer
+matrices), every inverse transform (DCT 4 to 64, ADST 4/8/16, identity,
+Walsh-Hadamard for lossless), the intra predictors (DC, Paeth, smooth,
+directional with edge filter and upsampling, filter-intra), chroma from luma and
+the palette predictor, for 8 and 10 bits, 4:2:0 and monochrome (4:4:4 is
+fuzzed, with no oracle). `block` predicts and reconstructs while it parses:
+
+```go
+st, err := block.DecodeTileFrame(f, tileNum, tileData, &cdfs)
+y := f.Plane(0) // CurrFrame as uint16, after the last tile, before any loop filter
+```
+
+The code is scalar; SIMD kernels are tracked in
+[go-avkit/av1#6](https://github.com/go-avkit/av1/issues/6).
 
 ## What it claims, and how it was checked {#claims}
 
@@ -52,6 +71,15 @@ For tiles (S1), a second set of goldens records, for every frame of the same 242
 vectors, the tile size, symbol count, bits consumed and the hash of the
 end-of-frame CDFs; **all 242 match**, inter frames and intra block copy
 included. The tile parser is fuzzed (corpora committed).
+
+For reconstruction (S2), the planes of the 283 key and intra-only frames of the
+same vectors are hashed and compared with the reference decoder run with its
+loop filters off: **281 match**. The other 2 are the frames of
+`av1-1-b8-16-intra_only-intrabc-extreme-dv`, which need intra block copy
+prediction ([go-avkit/av1#7](https://github.com/go-avkit/av1/issues/7)). Each
+`recon` function is also checked against a second transcription of the
+specification, and the tile decoder is fuzzed with quantizer matrices and
+lossless coding.
 
 What the oracle does not cover:
 
