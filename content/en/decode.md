@@ -273,6 +273,21 @@ concealment. The function-level profile is in
 [`go-avkit/vpx` docs/perf](https://github.com/go-avkit/vpx/tree/main/docs/perf); a libvpx column
 is not available (its symbols could not be obtained).
 
+**go-avkit/vpx v0.5.0 (decode v0.20.3).** The AVX2 kernels of
+[`go-videodsp/kernels`](https://github.com/go-videodsp/kernels) v0.25.0 now run the VP9 loop
+filters and vertical 8-tap convolution (vpx v0.3.0, v0.4.0) and the VP8 loop filters and six-tap
+and bilinear prediction (vpx v0.5.0). One thread, one pinned core of the host above, microseconds
+per picture of the `crowd_run` 1080p clip, interleaved against the previous release:
+
+| clip | before the kernels | v0.20.3 | libvpx v1.17.0 |
+| --- | --- | --- | --- |
+| VP9, 1 tile | 7313 | 5332 | 2648 |
+| VP9, 4 tiles | 7277 | 5373 | 2534 |
+| VP8 | 4942 | 3437 | 2281 |
+
+The first column is the build before the loop-filter kernels (VP9 from the v0.3.0 measurement,
+VP8 from v0.4.0); the gap to libvpx is 2.0 times for VP9 and 1.5 times for VP8.
+
 | Codec and profile | State |
 | --- | --- |
 | H.264 Constrained Baseline; Baseline without FMO/ASO | bit-exact |
