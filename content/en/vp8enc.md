@@ -24,7 +24,7 @@ GOEXPERIMENT=simd go build ./...
 The output is byte-identical between the two builds, so nothing else changes. CI runs the
 suite in both, and one test holds the same output hash in every lane.
 
-Measured at 720p, 800 kbit/s, on one core of a 9th-generation core:
+Measured at 720p, 800 kbit/s, on one core of an AMD Ryzen 9 7950X (Zen 4):
 
 | preset                 | scalar (plain build) | `GOEXPERIMENT=simd` | gain |
 |------------------------|----------------------|---------------------|------|
