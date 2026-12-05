@@ -8,10 +8,9 @@ weight: 16
 `github.com/go-avkit/av1` is a clean-room AV1 decoder in pure Go, built in
 stages S0 to S8. **Stages S0 and S1 (v0.2.0) parse syntax; stage S2 (v0.3.0, v0.3.1)
 reconstructs intra frames before the loop filters; stage S4 (v0.4.0) adds the
-post-filters and an intra-only decoder**, see
-[Intra reconstruction](#intra) and [Post-filters](#postfilter). Inter prediction
-is not there yet: `Decode` refuses inter frames and `show_existing_frame` with
-`ErrUnsupported`. S0 and S1 cover OBU headers and Section 5 or Annex B streams, the sequence header,
+post-filters; stages S5 and S6 (v0.5.0) add inter prediction, so inter frames
+are decoded end to end**, see [Intra reconstruction](#intra),
+[Post-filters](#postfilter) and [Inter frames](#inter). S0 and S1 cover OBU headers and Section 5 or Annex B streams, the sequence header,
 the frame header with its decoder state, and the tile syntax of every frame
 type (the `block` package: intra and inter mode info, reference frames, the
 motion vector stack, motion field estimation, intra block copy, palette,
@@ -41,8 +40,8 @@ st, err := block.DecodeTileFrame(f, tileNum, tileData, &cdfs)
 state := f.State() // keep it in the slots the frame refreshes
 ```
 
-Motion vectors are exact. Intra frames are also reconstructed (next section);
-inter prediction is not implemented.
+Motion vectors are exact. Intra frames are also reconstructed (next section),
+and inter frames since v0.5.0 (see [Inter frames](#inter)).
 
 ## Intra reconstruction {#intra}
 
@@ -67,16 +66,38 @@ From v0.4.0 the `postfilter` package ports, literally from the specification,
 the deblocking filter (7.14), CDEF (7.15), super-resolution (7.16), loop
 restoration (7.17, Wiener and self-guided) and film grain synthesis (7.18.3,
 applied to a copy so references stay clean). `Pipeline.Run` does not allocate
-once warm. The root package ties it together for intra-only streams:
+once warm. The root package ties it together:
 
 ```go
 dec := av1.Decoder{Limits: av1.Limits{}}
-pics, err := dec.Decode(temporalUnit) // key, intra-only and intra block copy frames
+pics, err := dec.Decode(temporalUnit) // key, intra-only, inter and intra block copy frames
 ```
 
-`Decode` returns the shown pictures. Inter frames and `show_existing_frame`
-return `av1.ErrUnsupported`; `OperatingPoint` selects the layers kept.
+`Decode` returns the shown pictures; `OperatingPoint` selects the layers kept.
 `block.NewFrame` still allocates for every frame.
+
+## Inter frames {#inter}
+
+From v0.5.0 (stages S5 and S6) `Decode` no longer refuses inter frames or
+`show_existing_frame`. The decoder keeps the reference slots and applies the
+reference updates, predicts motion vectors, and implements inter prediction
+(7.11.3): reference scaling, block, global and local warp, overlapped block
+motion compensation (OBMC), the compound modes (average, distance, wedge and
+difference-weighted), inter-intra and the masks, plus the inter-specific inputs
+of the loop filter and CDEF. Reference scaling bounds are enforced (5.9.7), and
+`show_existing_frame` checks the size, format and bit depth of the frame it
+shows.
+
+Known gaps in this release:
+
+- There is no buffer pooling and no `AllocsPerRun` test: `block.NewFrame`
+  allocates for every frame.
+- When one temporal unit shows several frames, the returned pictures alias
+  pipeline buffers and overwrite each other.
+- The code is scalar; SIMD is tracked in
+  [go-avkit/av1#6](https://github.com/go-avkit/av1/issues/6).
+- No oracle checks invalid local warp, BILINEAR interpolation in inter frames,
+  superres, 12-bit, 4:2:2, 4:4:4, or intra block copy followed by inter frames.
 
 ## What it claims, and how it was checked {#claims}
 
@@ -109,8 +130,18 @@ compares decoded pictures with libaom's per-frame `.md5`
 (corpus committed), and a bomb test asserts a typed `LimitError` under a memory
 limit.
 
+For inter frames (S5 and S6, v0.5.0), `TestLibaomMD5` decodes all 240 libaom
+`av1-1-b8` and `av1-1-b10` vectors and compares every picture with the vector's
+per-frame md5: **all match**, with an empty pending list.
+`TestInterReconGoldens` passes all 633 frames. `FuzzDecode` decodes a live key
+frame, then mutated inter temporal units (corpus committed), and the new
+refusals in `recon/inter.go` are swept by `mutsweep`: each deletion is caught.
+
 What the oracle does not cover:
 
+- **Inter frames**: invalid local warp, BILINEAR interpolation in inter frames,
+  and intra block copy followed by inter frames have synthetic tests only.
+- **12-bit, 4:2:2 and 4:4:4** have no oracle.
 - **Super-resolution**: no vector uses it, so it is a literal port with fuzzing
   and no oracle.
 - **4:4:4 and monochrome post-filters**: synthetic tests only (monochrome key
