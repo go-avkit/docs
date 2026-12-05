@@ -291,7 +291,7 @@ VP8 from v0.4.0); the gap to libvpx is 2.0 times for VP9 and 1.5 times for VP8.
 **go-avkit/vpx v0.5.2 (decode v0.20.4).** The VP9 8-tap convolution no longer packs its taps on
 every pass and no longer allocates (`go-videodsp/kernels` v0.26.0; output unchanged). VP9 1 tile,
 `crowd_run` 1080p, one thread, one pinned core of the host above: 4593 microseconds per picture
-(median of 5 interleaved rounds, against 5119 for vpx v0.5.0 in the same session), libvpx v1.17.0
+(median of 5 interleaved rounds, against 5119 for vpx main before the bump, v0.5.1 plus one commit, in the same session), libvpx v1.17.0
 2648 (table above), so 1.7 times libvpx.
 
 | Codec and profile | State |
