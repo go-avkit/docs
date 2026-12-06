@@ -9,8 +9,10 @@ weight: 16
 stages S0 to S8. **Stages S0 and S1 (v0.2.0) parse syntax; stage S2 (v0.3.0, v0.3.1)
 reconstructs intra frames before the loop filters; stage S4 (v0.4.0) adds the
 post-filters; stages S5 and S6 (v0.5.0) add inter prediction, so inter frames
-are decoded end to end**, see [Intra reconstruction](#intra),
-[Post-filters](#postfilter) and [Inter frames](#inter). S0 and S1 cover OBU headers and Section 5 or Annex B streams, the sequence header,
+are decoded end to end; stage S8 (v0.6.0) checks profiles 0 to 2 and passes all
+2763 Argon conformance streams**, see [Intra reconstruction](#intra),
+[Post-filters](#postfilter), [Inter frames](#inter) and
+[Profiles, limits and conformance](#profiles). S0 and S1 cover OBU headers and Section 5 or Annex B streams, the sequence header,
 the frame header with its decoder state, and the tile syntax of every frame
 type (the `block` package: intra and inter mode info, reference frames, the
 motion vector stack, motion field estimation, intra block copy, palette,
@@ -49,8 +51,9 @@ From v0.3.0 the `recon` package holds the dequantiser (with quantizer
 matrices), every inverse transform (DCT 4 to 64, ADST 4/8/16, identity,
 Walsh-Hadamard for lossless), the intra predictors (DC, Paeth, smooth,
 directional with edge filter and upsampling, filter-intra), chroma from luma and
-the palette predictor, for 8 and 10 bits, 4:2:0 and monochrome (4:4:4 is
-fuzzed, with no oracle). `block` predicts and reconstructs while it parses:
+the palette predictor, for 8 and 10 bits, 4:2:0 and monochrome at v0.3.0 (4:4:4
+was fuzzed, with no oracle; 12 bits and 4:2:2 and 4:4:4 are covered by the
+Argon streams since S8, see [below](#profiles)). `block` predicts and reconstructs while it parses:
 
 ```go
 st, err := block.DecodeTileFrame(f, tileNum, tileData, &cdfs)
@@ -88,16 +91,54 @@ of the loop filter and CDEF. Reference scaling bounds are enforced (5.9.7), and
 `show_existing_frame` checks the size, format and bit depth of the frame it
 shows.
 
-Known gaps in this release:
+Known gaps (v0.6.0):
 
-- There is no buffer pooling and no `AllocsPerRun` test: `block.NewFrame`
-  allocates for every frame.
-- When one temporal unit shows several frames, the returned pictures alias
-  pipeline buffers and overwrite each other.
+- There is no buffer pooling: `block.NewFrame` allocates for every frame.
+  `AllocsPerRun` tests assert that `Pipeline.Run`, `recon.Inverse2D`, film grain
+  synthesis and loop restoration do not allocate once warm.
 - The code is scalar; SIMD is tracked in
   [go-avkit/av1#6](https://github.com/go-avkit/av1/issues/6).
-- No oracle checks invalid local warp, BILINEAR interpolation in inter frames,
-  superres, 12-bit, 4:2:2, 4:4:4, or intra block copy followed by inter frames.
+- The libaom vectors do not check invalid local warp, BILINEAR interpolation in
+  inter frames, superres, 12-bit, 4:2:2, 4:4:4, or intra block copy followed by
+  inter frames; see the Argon suite below.
+
+When one temporal unit shows several frames (v0.5.0 returned pictures that
+aliased one pipeline buffer and overwrote each other), the pictures are now
+copied out of the pipeline, so they stay valid until the next call to `Decode`.
+
+## Profiles, limits and conformance streams {#profiles}
+
+v0.6.0 (stage S8) decodes profiles 0, 1 and 2: up to 12 bits, 4:2:0, 4:2:2,
+4:4:4 and monochrome; the profile parsing itself did not change since v0.5.0, S8
+checks it against the Argon streams. Super-resolution denominators 9 to 16 are
+accepted; v0.5.0 refused them, which failed 1150 Argon streams.
+
+`Decoder.Limits` bounds what a stream may make the decoder allocate. The zero
+value is the level 6.3 maxima (35651584 samples, 16384 by 8704, 128 tiles, 16
+tile columns), and the caps are on by default. `av1.RelaxedLimits()` (or
+`header.RelaxedLimits`) is the opt-in: frames up to 65536 per side, 2^27 samples
+and 64 x 64 tiles, for conformance streams that deliberately exceed the levels.
+The memory cap stays enforced, and the upscaled superres width is checked
+against the same limits.
+
+```go
+dec := av1.Decoder{Limits: av1.RelaxedLimits(), AllLayers: true}
+```
+
+`AllLayers` outputs one picture per spatial layer instead of only the highest
+layer of the operating point (7.18.1), as the Argon md5 is computed. The
+pictures a temporal unit shows are detached from the pipeline buffers, and that
+copy is budgeted: a temporal unit may hold at most 32 x `MaxPicSize` samples,
+beyond which `Decode` returns a `*header.LimitError` (a `show_existing_frame`
+OBU is a few bytes and may show a slot many times). The mi-unit arrays are sized
+from the rounded-up dimensions, so `block` re-checks a frame against caps that
+include that rounding.
+
+**Argon coverage suite (v2.1, base and extended profiles): all 2763 streams
+match their reference md5 at v0.6.0, against 1324 at v0.5.0**, with
+`RelaxedLimits` and `AllLayers`. This was measured locally with a harness
+outside the module; the Argon streams are not redistributed and CI does not run
+them. No speed figure is given: the comparison with dav1d is not measured yet.
 
 ## What it claims, and how it was checked {#claims}
 
@@ -140,10 +181,12 @@ refusals in `recon/inter.go` are swept by `mutsweep`: each deletion is caught.
 What the oracle does not cover:
 
 - **Inter frames**: invalid local warp, BILINEAR interpolation in inter frames,
-  and intra block copy followed by inter frames have synthetic tests only.
-- **12-bit, 4:2:2 and 4:4:4** have no oracle.
-- **Super-resolution**: no vector uses it, so it is a literal port with fuzzing
-  and no oracle.
+  and intra block copy followed by inter frames have synthetic tests only in
+  CI (the Argon streams exercise them, measured locally).
+- **12-bit, 4:2:2 and 4:4:4** have no libaom vector; the Argon streams cover
+  them (measured locally, see above), CI does not run those.
+- **Super-resolution**: no libaom vector uses it, so it is a literal port with
+  fuzzing, checked by the Argon streams that use it (measured locally).
 - **4:4:4 and monochrome post-filters**: synthetic tests only (monochrome key
   frames are also covered by the monochrome vectors).
 - **Film grain**: only two intra outputs are checked.
