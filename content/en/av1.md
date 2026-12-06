@@ -52,8 +52,8 @@ matrices), every inverse transform (DCT 4 to 64, ADST 4/8/16, identity,
 Walsh-Hadamard for lossless), the intra predictors (DC, Paeth, smooth,
 directional with edge filter and upsampling, filter-intra), chroma from luma and
 the palette predictor, for 8 and 10 bits, 4:2:0 and monochrome at v0.3.0 (4:4:4
-was fuzzed, with no oracle; 12 bits and 4:2:2 and 4:4:4 are covered by the
-Argon streams since S8, see [below](#profiles)). `block` predicts and reconstructs while it parses:
+was fuzzed, with no oracle; 12 bits and 4:2:2 and 4:4:4 are decoded since S8,
+and which Argon streams reach them was not measured, see [below](#profiles)). `block` predicts and reconstructs while it parses:
 
 ```go
 st, err := block.DecodeTileFrame(f, tileNum, tileData, &cdfs)
@@ -187,7 +187,7 @@ What the oracle does not cover:
 - **12-bit, 4:2:2 and 4:4:4** have no libaom vector; which of the Argon
   streams use them was not measured (see above), and CI does not run those.
 - **Super-resolution**: no libaom vector uses it, so it is a literal port with
-  fuzzing; which of the Argon streams use it was not measured.
+  fuzzing, checked by the Argon streams that use it (measured locally).
 - **4:4:4 and monochrome post-filters**: synthetic tests only (monochrome key
   frames are also covered by the monochrome vectors).
 - **Film grain**: only two intra outputs are checked.
