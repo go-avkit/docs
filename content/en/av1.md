@@ -182,7 +182,8 @@ What the oracle does not cover:
 
 - **Inter frames**: invalid local warp, BILINEAR interpolation in inter frames,
   and intra block copy followed by inter frames have synthetic tests only in
-  CI (the Argon streams exercise them, measured locally).
+  CI. The 2763 Argon streams all match their md5 (measured locally, not in
+  CI); which of the streams reach these tools was not measured.
 - **12-bit, 4:2:2 and 4:4:4** have no libaom vector; the Argon streams cover
   them (measured locally, see above), CI does not run those.
 - **Super-resolution**: no libaom vector uses it, so it is a literal port with
