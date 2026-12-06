@@ -184,10 +184,10 @@ What the oracle does not cover:
   and intra block copy followed by inter frames have synthetic tests only in
   CI. The 2763 Argon streams all match their md5 (measured locally, not in
   CI); which of the streams reach these tools was not measured.
-- **12-bit, 4:2:2 and 4:4:4** have no libaom vector; the Argon streams cover
-  them (measured locally, see above), CI does not run those.
+- **12-bit, 4:2:2 and 4:4:4** have no libaom vector; which of the Argon
+  streams use them was not measured (see above), and CI does not run those.
 - **Super-resolution**: no libaom vector uses it, so it is a literal port with
-  fuzzing, checked by the Argon streams that use it (measured locally).
+  fuzzing; which of the Argon streams use it was not measured.
 - **4:4:4 and monochrome post-filters**: synthetic tests only (monochrome key
   frames are also covered by the monochrome vectors).
 - **Film grain**: only two intra outputs are checked.
