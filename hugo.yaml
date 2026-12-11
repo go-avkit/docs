@@ -124,7 +124,7 @@ params:
   # "Edit this page" link was a 404.
   editURL:
     enable: true
-    base: "https://github.com/go-avkit/docs/edit/main/content/en"
+    base: "https://github.com/go-avkit/docs/edit/main/content"
   search:
     enable: true
     type: flexsearch
