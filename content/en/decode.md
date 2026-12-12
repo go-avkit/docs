@@ -294,6 +294,16 @@ every pass and no longer allocates (`go-videodsp/kernels` v0.26.0; output unchan
 (median of 5 interleaved rounds, against 5119 for vpx main before the bump, v0.5.1 plus one commit, in the same session), libvpx v1.17.0
 2648 (table above), so 1.7 times libvpx.
 
+**go-avkit/vpx v0.5.7 (decode v0.20.5).** Further VP9 gains inside vpx (`go-videodsp/kernels`
+v0.27.2; output unchanged). Through decode itself, VP9 1 tile, `crowd_run` 1080p, one thread, one
+pinned core of the host above (`GOEXPERIMENT=simd`, `GOAMD64=v1`, 9 interleaved rounds, load 1.3
+to 1.6, median): 4774 microseconds per picture for v0.20.4 and 4410 for v0.20.5, 1.083 times
+faster. The vpx decoder alone (same clip, go-avkit/vpx#19, another session) went from 4360 to 4011
+microseconds, 1.087 times faster than v0.5.2. libvpx v1.17.0 `--threads=1` decodes the clip in
+about 2471 microseconds, so the vpx decoder alone is about 1.62 times libvpx (4011 / 2471); through
+decode, which adds its own per-picture work, the figure is 4410 / 2471, about 1.78 times (the two
+sessions ran on different days, so the ratios are not strictly comparable).
+
 | Codec and profile | State |
 | --- | --- |
 | H.264 Constrained Baseline; Baseline without FMO/ASO | bit-exact |
