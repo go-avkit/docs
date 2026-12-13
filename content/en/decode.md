@@ -313,7 +313,7 @@ removes the bound. A larger frame is refused with `vpx.ErrFrameTooLarge`, which 
 65536 header is refused having allocated 57352 bytes, with a 13 MiB peak. Through decode, the bound
 is `Config.MaxFrameMBs` times 256 pixels, and the refusal surfaces as the existing `ErrOverLimit`;
 nothing changes in decode's own API. Peak memory for a frame at the bound is measured at 86 to 242
-MiB for VP9 and 333 MiB for VP8 (534 MiB with `Threads` above 1 and row multithreading).
+MiB for VP9 (534 MiB with `Threads` above 1 and row multithreading) and 333 MiB for VP8.
 
 | Codec and profile | State |
 | --- | --- |
