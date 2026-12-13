@@ -304,6 +304,17 @@ about 2471 microseconds, so the vpx decoder alone is about 1.62 times libvpx (40
 decode, which adds its own per-picture work, the figure is 4410 / 2471, about 1.78 times (the two
 sessions ran on different days, so the ratios are not strictly comparable).
 
+**go-avkit/vpx v0.5.9 (decode v0.20.6): a bound on the decoded frame size.** Before, a 16-byte VP9
+header could ask for about 6.5 GB of buffers and kill the process (go-avkit/vpx#26). Now
+`vpx.Options.MaxPixels` bounds the product of width and height. Zero means
+`vpx.DefaultMaxPixels`, 35651584 pixels (8192 by 4352, the VP9 level 6.x maximum); a negative value
+removes the bound. A larger frame is refused with `vpx.ErrFrameTooLarge`, which wraps
+`vpx.ErrFrameRejected`, right after the frame header and before any buffer is sized. A 65536 by
+65536 header is refused having allocated 57352 bytes, with a 13 MiB peak. Through decode, the bound
+is `Config.MaxFrameMBs` times 256 pixels, and the refusal surfaces as the existing `ErrOverLimit`;
+nothing changes in decode's own API. Peak memory for a frame at the bound is measured at 86 to 242
+MiB for VP9 (534 MiB with `Threads` above 1 and row multithreading) and 333 MiB for VP8.
+
 | Codec and profile | State |
 | --- | --- |
 | H.264 Constrained Baseline; Baseline without FMO/ASO | bit-exact |
