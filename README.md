@@ -12,7 +12,7 @@ site for a pure-Go organisation.
 ## Local preview
 
 ```bash
-git submodule update --init --recursive   # themes/hextra, pinned at v0.24.1
+git submodule update --init --recursive   # themes/hextra, pinned at v0.26.0
 hugo server                               # http://localhost:1313
 ```
 

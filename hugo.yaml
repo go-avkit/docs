@@ -117,7 +117,6 @@ params:
     displayCopyright: false
     displayPoweredBy: false
   page:
-    width: normal
     # The front matter description as a subtitle under the title.
     displayDescription: true
   # ⛔ The base was go-avkit/edit/main/...: no such repository, so every
