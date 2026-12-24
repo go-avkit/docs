@@ -315,6 +315,21 @@ is `Config.MaxFrameMBs` times 256 pixels, and the refusal surfaces as the existi
 nothing changes in decode's own API. Peak memory for a frame at the bound is measured at 86 to 242
 MiB for VP9 (534 MiB with `Threads` above 1 and row multithreading) and 333 MiB for VP8.
 
+**go-avkit/vpx v0.5.18 to v0.5.20: VP9 loop-filter work (output unchanged).** All three are
+measured on the vpx decoder alone (crowd-vp9-1tile, one pinned core, interleaved rounds, wall time;
+the exact conditions are the rows of
+[`docs/perf/speed-log.md`](https://github.com/go-avkit/vpx/blob/main/docs/perf/speed-log.md)).
+v0.5.18 (`go-videodsp/kernels` v0.34.1) drops a bounds-window call and a double dispatch from the
+loop-filter entries: 1.013 times faster, about 53 microseconds per frame. v0.5.19 (kernels v0.35.0)
+runs the single 8-line loop-filter edges in AVX2: 1.056 times faster, about 300 microseconds per
+frame, 6.4 % fewer instructions (the run was at load about 5, so read the time with that spread).
+v0.5.20 (kernels v0.38.0, `lf.VP9LpfVertRow2` and `lf.VP9LpfHorizRow`) runs the whole
+loop-filter loop of a row in one kernels call: 1.040 times faster on the median, about 174
+microseconds per frame, 2.0 % fewer instructions (load 6 to 8). Not re-measured against libvpx
+since v0.5.7, so the 1.62 times figure above is the last one. decode v0.20.7 still pins vpx
+v0.5.19: decode was not bumped to v0.5.20 on purpose, so decode users do not have the row-loop change
+yet.
+
 | Codec and profile | State |
 | --- | --- |
 | H.264 Constrained Baseline; Baseline without FMO/ASO | bit-exact |
